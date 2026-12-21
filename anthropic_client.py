@@ -1,7 +1,7 @@
 from anthropic import NOT_GIVEN, AsyncAnthropic
 
 from base import BaseLLMClient
-from config import settings
+from config import Settings
 from schemas import ModelResponse
 
 def divide_system(messages):
@@ -16,9 +16,9 @@ def divide_system(messages):
     )
 
 class AnthropicClient(BaseLLMClient):
-    def __init__(self):
+    def __init__(self, settings: Settings):
         self.client = AsyncAnthropic(
-            api_key=settings.anthropic_api_key.get_secret_value()
+            api_key=settings.anthropic_api_key.get_secret_value(), max_retries=0
         )
         self.model = settings.anthropic_model
 
@@ -33,7 +33,7 @@ class AnthropicClient(BaseLLMClient):
         text = resp.content[0].text
         return ModelResponse(provider="anthropic", content=text)
 
-    async def stream_generate(self, messages, params):
+    async def stream(self, messages, params):
         system, remaining = divide_system(messages)
         async with self.client.messages.stream(
             model=self.model,

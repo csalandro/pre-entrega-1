@@ -10,7 +10,7 @@ class ChatMessage(BaseModel):
     content: str = Field(min_length=1)  # el texto no puede estar vacío
 
 
-class GenerationParams(BaseModel):
+class ModelConfig(BaseModel):
     """Parámetros para pedir una respuesta al modelo."""
 
     # None = no se manda (los modelos nuevos de OpenAI solo aceptan 1 y Anthropic ya no la acepta)

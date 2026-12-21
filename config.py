@@ -16,7 +16,3 @@ class Settings(BaseSettings):
 
     anthropic_api_key: SecretStr | None = None
     anthropic_model: str = "claude-haiku-5-5"
-
-
-# Creamos la configuración una sola vez; los demás archivos la importan
-settings = Settings()

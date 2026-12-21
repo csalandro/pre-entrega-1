@@ -1,23 +1,23 @@
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 
-from schemas import ChatMessage, GenerationParams, ModelResponse
+from schemas import ChatMessage, ModelConfig, ModelResponse
 
 class BaseLLMClient(ABC):
     @abstractmethod
     async def generate(
         self,
         messages: list[ChatMessage],
-        params: GenerationParams,
+        params: ModelConfig,
     ) -> ModelResponse:
         """Genera una respuesta desde el LLM."""
         pass
 
     @abstractmethod
-    async def stream_generate(
+    def stream(
         self,
         messages: list[ChatMessage],
-        params: GenerationParams,
-    ) -> AsyncIterator[ModelResponse]:
+        params: ModelConfig,
+    ) -> AsyncIterator[str]:
         """Hace Stream de una respuesta LLM (en pedacitos)."""
         pass
