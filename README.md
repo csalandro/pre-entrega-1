@@ -1,12 +1,22 @@
-# Pre-entrega 1
+# Extractor de información técnica
 
-Ejemplo en Python que consulta un modelo de lenguaje con OpenAI o Anthropic y muestra la respuesta completa y en streaming.
+Recibe un texto técnico suelto (un log de error, la descripción de una arquitectura, un mensaje de un compañero) y devuelve la información importante ordenada y validada.
+
+## Qué devuelve
+
+Un `AnalisisTecnico` con estos 3 campos:
+
+| Campo | Tipo | Regla |
+|---|---|---|
+| `tecnologias` | lista de textos | No puede estar vacía |
+| `nivel_de_criticidad` | texto | Solo `baja`, `media` o `alta` |
+| `resumen_tecnico` | texto | Una o dos oraciones |
 
 ## Requisitos
 
-- Python 3.12 instalado.
-- Para proveedores reales: una API key y acceso al modelo configurado.
-- Conexión a Internet para instalar dependencias y consultar la API.
+- Python 3.12 o superior.
+- Conexión a Internet para instalar las dependencias.
+- Para usar OpenAI o Anthropic: una API key válida de ese proveedor. Con `mock` no hace falta ninguna clave.
 
 Ejecutá los comandos desde la carpeta raíz del proyecto, donde está `main.py`.
 
@@ -28,7 +38,7 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 ```
 
-Comprobá que el intérprete del entorno sea Python 3.12:
+Comprobá que el intérprete sea Python 3.12:
 
 ```bash
 python --version
@@ -44,7 +54,7 @@ python -m pip install -r requirements.txt
 
 ## 3. Configurar el archivo .env
 
-Copiá la plantilla, si todavía no tenés un `.env`.
+Copiá la plantilla:
 
 En Windows (PowerShell):
 
@@ -58,74 +68,63 @@ En Linux o macOS:
 cp .env.example .env
 ```
 
-Editá `.env` y elegí una de estas configuraciones. Reemplazá los valores de ejemplo por tu API key y el identificador de un modelo disponible en tu cuenta y compatible con el cliente del proyecto.
+Editá `.env` y elegí un proveedor con `LLM_PROVIDER`:
 
-Para OpenAI:
+- `mock`: funciona localmente, sin clave ni Internet, y devuelve siempre un resultado de ejemplo. Es el valor que trae `.env.example`.
+- `openai`: poné tu clave en `OPENAI_API_KEY` (y si querés cambiá `OPENAI_MODEL`).
+- `anthropic`: poné tu clave en `ANTHROPIC_API_KEY` (y si querés cambiá `ANTHROPIC_MODEL`).
+
+Por ejemplo, para OpenAI:
 
 ```dotenv
 LLM_PROVIDER=openai
 OPENAI_API_KEY=tu_api_key_de_openai
-OPENAI_MODEL=identificador_del_modelo
+OPENAI_MODEL=gpt-6-luna
 ```
 
-Para Anthropic:
+No compartas tus claves ni subas `.env` al repositorio (ya está excluido en `.gitignore`).
 
-```dotenv
-LLM_PROVIDER=anthropic
-ANTHROPIC_API_KEY=tu_api_key_de_anthropic
-ANTHROPIC_MODEL=identificador_del_modelo
-```
+## 4. Correr el programa
 
-Sin `.env`, se usa `mock`: funciona localmente sin claves ni API. Tambien podes elegirlo con `LLM_PROVIDER=mock`. Para usar `openai` o `anthropic`, configura su clave y un modelo disponible en tu cuenta.
-
-La aplicación carga `.env` automáticamente desde el directorio de ejecución. No compartas tus claves ni subas `.env` al repositorio; ya está excluido mediante `.gitignore`.
-
-## 4. Ejecutar el programa
-
-Desde la raíz del proyecto y con el entorno activado:
+Con el entorno activado:
 
 ```bash
 python main.py
 ```
 
-El programa pregunta por la entropia y muestra una respuesta completa y otra en streaming. Con `mock` todo es local. Con OpenAI o Anthropic realiza dos consultas que pueden generar cargos.
+El programa analiza un log de error de ejemplo e imprime el resultado como JSON. Con `mock` funciona sin Internet; con `openai` o `anthropic` hace una consulta real que puede generar cargos. Si después de los reintentos no puede analizar el texto, muestra un mensaje de error en la consola.
 
-Si aparece `Proveedor LLM desconocido`, revisá `LLM_PROVIDER`. Si falta una API key o el proveedor rechaza la solicitud, revisá la clave, el identificador del modelo y los permisos de tu cuenta.
+Ejemplo de salida JSON:
 
-Para salir del entorno virtual al terminar:
+```json
+{
+  "tecnologias": [
+    "FastAPI",
+    "Redis",
+    "PostgreSQL"
+  ],
+  "nivel_de_criticidad": "alta",
+  "resumen_tecnico": "API con caché en Redis y base PostgreSQL; se cae con muchas conexiones."
+}
+```
+
+## 5. Correr los tests
+
+Con las dependencias instaladas:
 
 ```bash
-deactivate
+python -m pytest -v
 ```
 
-## Reintentos y timeout
+Tienen que pasar los 3 tests (`3 passed`). Usan modelos falsos, así que no necesitan API keys ni gastan tokens.
 
-`AsyncLLMManager` expone `generate()` y `stream()`, con parametros `ModelConfig`. Cada instancia lee `LLM_PROVIDER` al crearse: al cambiarlo, crea un nuevo manager o reinicia el programa.
+## Cómo funciona
 
-Ambos modos comparten hasta 3 intentos, timeout de 30 segundos por intento y esperas de 2 y 4 segundos ante errores de conexion, limites de solicitudes o timeout. Los errores permanentes se propagan sin reintentos. Los reintentos internos de los SDKs estan desactivados.
+El flujo es `texto → prompt → modelo → AnalisisTecnico`:
 
-En streaming el timeout abarca todo el intento. Si falla despues de mostrar fragmentos, el reintento inicia una nueva respuesta y puede repetir texto ya mostrado. Una advertencia informa el reinicio; no se garantiza continuidad entre respuestas de distintos intentos.
+- `schemas.py`: define el formulario `AnalisisTecnico` con las validaciones.
+- `chain.py`: tiene el `prompt`, elige el modelo según `LLM_PROVIDER`, arma la cadena con hasta 3 reintentos y expone `process_text()`.
+- `main.py`: el ejemplo que se puede correr.
+- `tests/test_chain.py`: los tests con modelos falsos.
 
-## Ejecutar los tests
-
-Desde la raiz del proyecto, con las dependencias instaladas y el entorno virtual activado, ejecuta toda la suite:
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-En Windows (PowerShell), tambien podes ejecutarla sin activar el entorno:
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
-
-Para ejecutar un solo test, por ejemplo el del proveedor mock:
-
-```bash
-python -m unittest discover -s tests -v -k test_mock_without_env_or_credentials
-```
-
-Las pruebas usan `unittest` (incluido en Python) y mocks de ambos SDKs. No necesitan un archivo `.env`, claves reales ni llamadas a las APIs. Cubren generacion, streaming, seleccion de proveedor, reintentos y timeout.
-
-Si todas pasan, la salida termina en `OK`. Las advertencias de errores temporales son esperadas en las pruebas de reintentos.
+Si el modelo completa mal el formulario, la cadena reintenta hasta 3 veces. Si sigue fallando, o si la API key es inválida o no hay Internet, `process_text()` escribe un error en el log y devuelve `None` sin romper el programa.
