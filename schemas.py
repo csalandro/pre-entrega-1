@@ -1,25 +1,21 @@
-from typing import Literal
+"""
+Formulario AnalisisTecnico: lo que el modelo tiene que completar y lo que valida los datos.
+Parte del flujo: texto → prompt → modelo → AnalisisTecnico.
+"""
 
-from pydantic import BaseModel, Field
+from typing import Literal  # Literal: solo permite esos valores exactos
 
-
-class ChatMessage(BaseModel):
-    """Un mensaje de la conversación."""
-
-    role: Literal["system", "user", "assistant"]  # solo acepta estos 3 valores
-    content: str = Field(min_length=1)  # el texto no puede estar vacío
+from pydantic import BaseModel, Field  # BaseModel: el formulario (como una interface de Zod en TS)
 
 
-class ModelConfig(BaseModel):
-    """Parámetros para pedir una respuesta al modelo."""
+class AnalisisTecnico(BaseModel):
+    """Resultado del análisis de un texto técnico."""
 
-    # None = no se manda (los modelos nuevos de OpenAI solo aceptan 1 y Anthropic ya no la acepta)
-    temperature: float | None = Field(default=None, ge=0, le=2)  # ge = mayor o igual, le = menor o igual
-    max_tokens: int = Field(default=300, gt=0)  # gt = mayor que
+    # Lista de tecnologías: no puede venir vacía.
+    tecnologias: list[str] = Field(min_length=1)
 
+    # Nivel de criticidad: solo acepta "baja", "media" o "alta".
+    nivel_de_criticidad: Literal["baja", "media", "alta"]
 
-class ModelResponse(BaseModel):
-    """La respuesta, con el mismo formato venga de OpenAI, Anthropic o el mock."""
-
-    provider: str
-    content: str
+    # Resumen corto del texto: no puede estar vacío.
+    resumen_tecnico: str = Field(min_length=1)
