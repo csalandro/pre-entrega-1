@@ -1,7 +1,9 @@
 """
-La cadena que analiza un texto técnico: prompt y modelo.
+La cadena que analiza un texto técnico: prompt, modelo, reintentos y process_text().
 Parte del flujo: texto → prompt → modelo → AnalisisTecnico.
 """
+
+import logging  # escribe mensajes en la consola (éxito o error)
 
 from langchain_anthropic import ChatAnthropic
 from langchain_core.prompts import ChatPromptTemplate
@@ -62,3 +64,37 @@ def crear_extractor():
 
     # Cualquier otro valor es un error de configuración.
     raise ValueError(f"Proveedor desconocido: {settings.llm_provider}")
+
+
+# 4) LOGS: mostramos los mensajes desde nivel INFO en la consola.
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+# 5) CADENA: une el prompt con el extractor y los reintentos.
+def crear_cadena(extractor=None):
+    """Arma prompt | extractor con hasta 3 intentos; si no le pasan extractor, usa crear_extractor()."""
+    # Si no viene extractor (por ejemplo, en los tests), lo creamos según LLM_PROVIDER.
+    if extractor is None:
+        extractor = crear_extractor()
+
+    # with_retry: si el modelo falla (por ejemplo, completa mal el formulario), reintenta hasta 3 veces.
+    extractor_con_reintentos = extractor.with_retry(stop_after_attempt=3)
+    return prompt | extractor_con_reintentos
+
+
+# 6) FUNCIÓN PRINCIPAL: procesa un texto sin romper el programa si algo falla.
+async def process_text(texto, cadena=None):
+    """Analiza un texto y devuelve un AnalisisTecnico, o None si falla."""
+    # Si no le pasan una cadena (por ejemplo, en los tests), usamos la normal.
+    if cadena is None:
+        cadena = crear_cadena()
+
+    # try/except: atrapamos cualquier error (API key, sin internet, validación) y devolvemos None.
+    try:
+        resultado = await cadena.ainvoke({"texto": texto})
+        logger.info("Análisis listo: %s", resultado)
+        return resultado
+    except Exception as error:
+        logger.error("No se pudo analizar el texto: %s", error)
+        return None
